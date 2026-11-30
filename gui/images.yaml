@@ -1,0 +1,13 @@
+apiVersion: kubevirt-manager.io/v1
+kind: Image
+metadata:
+  name: debian-13-amd64
+  namespace: hci-demo
+  labels:
+    kubevirt-manager.io/managed: "true"
+spec:
+  type: http
+  readableName: Debian 13 genericcloud amd64
+  readableDescription: Image cloud officielle Debian. Disque recommande de 8 Gio, Longhorn, RWO, Filesystem.
+  http:
+    url: https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2

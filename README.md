@@ -1,6 +1,6 @@
 # VIRT-07 Projet HCI
 
-Version en cours : **v2.0.0-dev — interface graphique**, branche `v2-gui`. Le socle CLI validé est conservé dans le tag `v1.0.0`. Le GUI n'est pas encore installé. Voir [le plan v2](docs/ROADMAP-V2.md) et [l'historique des versions](CHANGELOG.md).
+Version livrée : **v2.0.0 — interface graphique**. KubeVirt Manager est installé et testé. Depuis Windows, lancer `Open-Gui.ps1`, puis ouvrir **http://127.0.0.1:18080**. Voir [la procédure GUI](docs/GUI.md) et [l'historique des versions](CHANGELOG.md). Le socle CLI reste identifié par le tag `v1.0.0`.
 
 Ce dépôt centralise l'architecture, la documentation et les scripts du POC HCI réalisé à partir de composants open source assemblés séparément.
 
@@ -16,7 +16,7 @@ Le cluster de trois nœuds Debian est installé. Kubernetes, Longhorn, KubeVirt 
 | Stockage distribué | Longhorn v1.13.0, disque dédié de 80 Gio sur chacun des trois nœuds |
 | Import des images de VM | CDI v1.66.1 |
 | Automatisation | Playbooks Ansible fournis, syntaxe et audit validés sur les trois nœuds |
-| Interface web des VM | À sélectionner et à valider |
+| Interface web des VM | KubeVirt Manager v1.5.4, accès local par tunnel SSH |
 
 Le POC utilise hci01 (192.168.238.10, 4 vCPU, 12 Gio RAM), hci02 (.11, 4 vCPU, 8 Gio RAM) et hci03 (.12, 4 vCPU, 8 Gio RAM). Chaque nœud possède un disque système de 40 Gio et un disque de données de 80 Gio. hci01 porte l'unique control plane et accepte aussi les workloads.
 
@@ -31,7 +31,7 @@ Le laboratoire fonctionne sur VMware Workstation Pro, avec virtualisation imbriq
 - Déplacer une VM à froid entre deux nœuds du même cluster en conservant son disque.
 - Reproduire l'installation à partir de la documentation et des scripts.
 
-KubeVirt fournit une API et une CLI de gestion des VM. Le parcours web complet reste à valider avec l'interface retenue. La démonstration à froid utilise un PVC Longhorn `ReadWriteOnce` en mode `Filesystem`. La migration à chaud ne fait pas partie du test actuel.
+KubeVirt fournit l'API et la CLI des VM. Le GUI permet la consultation, l'arrêt, le démarrage et l'affichage de la console de la VM de démonstration ; ces actions sont validées. La création complète d'une VM neuve via le formulaire reste à tester. Le déplacement à froid reste en CLI et utilise un PVC Longhorn `ReadWriteOnce` en mode `Filesystem`.
 
 ## Documents présents
 
@@ -40,6 +40,8 @@ KubeVirt fournit une API et une CLI de gestion des VM. Le parcours web complet r
 - [Ansible — installation et audit](ansible/README.md)
 - [Validation Ansible et limites de test](docs/VALIDATION-ANSIBLE.md)
 - [Validation VM et déplacement à froid](VALIDATION.md)
+- [GUI — accès et utilisation](docs/GUI.md)
+- [Validation du GUI](docs/VALIDATION-GUI.md)
 - [Sujet du projet](VIRT-07%20%C2%B5projet%20HCI%20from%20scratch.pdf)
 - [Fiche à compléter](VIRT-07%20%C2%B5projet%20HCI%20from%20scratch%20fiche%20info.docx)
 
@@ -55,7 +57,7 @@ Les anciennes propositions présentes dans le dossier sont des documents explora
 
 ## Prochaines étapes
 
-1. Choisir et tester l'interface web de gestion des VM.
+1. Tester la création complète d'une nouvelle VM depuis le GUI et compléter les captures du rendu.
 2. Tester la reconstruction complète par Ansible sur trois Debian vierges distincts du cluster actuel.
 3. Figer l'image Debian par référence datée et compléter les captures pour le rendu final.
 

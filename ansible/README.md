@@ -2,6 +2,8 @@
 
 Ces playbooks reprennent la configuration du cluster Debian 13 valide le 30 novembre 2026. `site.yml` prepare les noeuds, initialise le premier control plane, joint les workers puis installe Flannel, Longhorn, KubeVirt et CDI. `audit.yml` controle le cluster existant sans modifier sa configuration.
 
+La v2 ajoute `gui.yml` et le role gui pour KubeVirt Manager 1.5.4. Ce playbook a ete execute et valide sur le cluster actif, independamment de site.yml. Voir [GUI.md](../docs/GUI.md).
+
 ## Poste de controle
 
 Le controleur est **hci01**, utilisateur `hciadmin`, avec Ansible dans `/home/hciadmin/hci/ansible-venv`. Le projet est copie dans `/home/hciadmin/hci/project`. Le controleur peut aussi etre un Linux dedie ; dans ce cas, ne pas charger l'overlay `inventory.controller.yml`.
@@ -42,6 +44,9 @@ ansible-inventory -i inventory.yml -i inventory.controller.yml --graph
 ansible-playbook -i inventory.yml -i inventory.controller.yml site.yml --syntax-check
 ansible-playbook -i inventory.yml -i inventory.controller.yml audit.yml
 
+# Interface graphique, apres le socle
+ansible-playbook -i inventory.yml -i inventory.controller.yml gui.yml
+
 # Reproduction sur des noeuds neufs, apres inspection physique des disques
 ansible-playbook -i inventory.yml -i inventory.controller.yml site.yml -K \
   -e allow_format_empty_data_disk=true
@@ -62,6 +67,7 @@ Pour un controleur Linux externe, definir sa cle privee dans un inventaire local
 | storage | Verifier le disque dedie, initialiser seulement un disque vide autorise, monter ext4 par UUID |
 | control_plane | kubeadm init seulement en absence d'admin.conf, kubeconfig local, autorisation workloads dans le lab |
 | addons | Installer initialement les composants absents et attendre leur disponibilite |
+| gui | Installer KubeVirt Manager depuis le manifeste verifie, catalogue Debian et endpoint interne |
 
 Les workers ne sont joints qu'en absence de `/etc/kubernetes/kubelet.conf`. Le jeton est genere avec une duree de vie de 30 minutes et masque dans les sorties. Aucun `kubeadm reset`, effacement de disque ou remplacement force des proprietaires Kubernetes n'est inclus.
 

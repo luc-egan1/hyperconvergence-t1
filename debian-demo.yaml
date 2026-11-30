@@ -8,6 +8,8 @@ kind: DataVolume
 metadata:
   name: debian-demo-root
   namespace: hci-demo
+  labels:
+    kubevirt-manager.io/managed: "true"
 spec:
   source:
     http:
@@ -26,12 +28,15 @@ kind: VirtualMachine
 metadata:
   name: debian-demo
   namespace: hci-demo
+  labels:
+    kubevirt-manager.io/managed: "true"
 spec:
   runStrategy: Always
   template:
     metadata:
       labels:
         app: debian-demo
+        kubevirt-manager.io/managed: "true"
     spec:
       nodeSelector:
         kubernetes.io/hostname: hci02
@@ -39,6 +44,8 @@ spec:
       domain:
         cpu:
           cores: 1
+          sockets: 1
+          threads: 1
         resources:
           requests:
             memory: 1Gi

@@ -1,10 +1,15 @@
 # Historique des versions
 
-## v2.0.0-dev — en preparation
+## v2.0.0 — 30 novembre 2026
 
-- Branche `v2-gui` creee depuis le socle CLI valide.
-- Selection, installation et validation d'une interface graphique de gestion des VM a realiser.
-- Aucun tag v2.0.0 livre pour l'instant ; voir [le plan de validation](docs/ROADMAP-V2.md).
+- KubeVirt Manager 1.5.4 installe, service interne et tunnel SSH local Windows.
+- Scripts Open-Gui.ps1 et Close-Gui.ps1 pour ouvrir et fermer l'acces navigateur.
+- VM Debian et disque integres par labels ; topologie CPU explicite pour l'affichage.
+- Consultation, arret/demarrage et console noVNC verifies dans le navigateur ; fichier temoin conserve.
+- Playbook Ansible gui.yml execute avec succes ; manifeste officiel et SHA-256 conserves dans le projet.
+- Catalogue d'image Debian, procedure d'utilisation et compte rendu de validation ajoutes.
+
+Limites : creation complete d'une VM neuve par formulaire encore a tester, deplacement a froid conserve en CLI, pas de Prometheus, pas de SSO par utilisateur. Voir [la validation GUI](docs/VALIDATION-GUI.md).
 
 ## v1.0.0 — 30 novembre 2026
 
@@ -27,5 +32,5 @@ Limites : reconstruction integrale depuis des noeuds vierges encore a tester, im
 - Chaque progression est conservee par un commit descriptif.
 - Un tag `vX.Y.Z` identifie un jalon livre ; il n'est pas deplace ensuite.
 - `VERSION` indique la version du contenu de la branche.
-- Le travail sur l'interface graphique se poursuit dans `v2-gui`, version `2.0.0-dev`.
-- Le tag `v2.0.0` sera cree apres installation et validation du GUI, pas au debut de son developpement.
+- La branche `v2-gui` conserve l'etape d'ajout de l'interface graphique.
+- Le jalon v2.0.0 correspond a l'installation et aux fonctions effectivement validees du GUI.

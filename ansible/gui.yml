@@ -1,0 +1,9 @@
+---
+- name: Install the VM graphical interface
+  hosts: control_plane
+  become: false
+  gather_facts: false
+  environment:
+    KUBECONFIG: "{{ admin_home }}/.kube/config"
+  roles:
+    - role: gui

@@ -1,6 +1,6 @@
 # Dossier d'architecture technique — VIRT-07
 
-Version du 30 novembre 2026. Perimetre : POC HCI construit par assemblage de composants sur trois noeuds Debian. La gestion graphique est une phase suivante et n'est pas incluse dans l'etat valide ci-dessous.
+Version v2.0.0 du 30 novembre 2026. Perimetre : POC HCI construit par assemblage de composants sur trois noeuds Debian, avec administration CLI et GUI.
 
 ## Objectif et choix
 
@@ -16,6 +16,7 @@ L'objectif est de regrouper calcul, stockage distribue et orchestration pour heb
 | Stockage distribue | Longhorn v1.13.0 | Volumes persistants et replication sur les trois disques dedies |
 | Import des disques | CDI v1.66.1 | Import d'images cloud dans un PVC |
 | Automatisation | Ansible Core 2.20.12 | Preparation des noeuds, bootstrap du cluster et audit |
+| Interface graphique | KubeVirt Manager 1.5.4 | Consultation et cycle de vie des VM, console navigateur |
 
 VMware Workstation fournit les machines du laboratoire. La solution HCI est installee dans les invites Debian ; le projet ne repose pas sur une distribution HCI integree. Une ancienne piste Proxmox/Ceph/Nutanix existe dans les documents exploratoires, mais ne decrit pas l'architecture realisee.
 
@@ -91,6 +92,8 @@ L'administration SSH utilise `hciadmin` et des cles. La connexion SSH root par m
 
 Le controleur Ansible est hci01. Sa cle dediee vers les workers est limitee a l'adresse source de hci01 ; elle reste privee sur ce noeud. Les mots de passe et kubeconfigs ne sont pas versionnes. La VM Debian accepte la cle publique de l'administrateur via cloud-init, sans mot de passe SSH.
 
+Le GUI est un Deployment dans le namespace kubevirt-manager, avec Service ClusterIP sur 8080. Open-Gui.ps1 ouvre un tunnel SSH Windows, lie a 127.0.0.1:18080, vers ce service. L'identite SSH controle l'ouverture du tunnel ; le GUI utilise son ServiceAccount pour les operations Kubernetes. Il n'y a pas de SSO ou d'isolation par utilisateur dans ce modele d'administration du laboratoire. Le manifeste upstream est conserve avec son SHA-256. Les demandes CPU/RAM du GUI sont 100m/128 Mi et ses limites 500m/512 Mi.
+
 Les flux necessaires comprennent SSH TCP 22, API Kubernetes TCP 6443, kubelet TCP 10250, VXLAN Flannel UDP 8472 et le NodePort de demonstration TCP 30222. Les composants Longhorn/KubeVirt/CDI communiquent aussi par le reseau des pods et les services Kubernetes. Cette liste explique les flux du lab ; elle n'est pas une politique de filtrage complete de production.
 
 ## Disponibilite, limites et evolution
@@ -99,7 +102,7 @@ Les flux necessaires comprennent SSH TCP 22, API Kubernetes TCP 6443, kubelet TC
 - Tous les noeuds partagent le PC et le stockage physique : pas de tolerance a une panne physique du PC.
 - Trois repliques Longhorn sont constatees saines ; un scenario de panne/reconstruction d'un noeud n'a pas encore ete valide.
 - Les volumes ne sont pas sauvegardes hors cluster. Replication et sauvegarde ne sont pas equivalentes.
-- La migration a chaud, l'interface graphique et l'automatisation de VMware/installation Debian ne font pas partie des fonctions actuellement validees.
+- La migration a chaud, la creation complete d'une VM par formulaire GUI et l'automatisation de VMware/installation Debian ne font pas partie des fonctions actuellement validees.
 - La reconstruction integrale par Ansible depuis des noeuds vierges reste a tester sur un laboratoire distinct.
 
 ## Preuves et references

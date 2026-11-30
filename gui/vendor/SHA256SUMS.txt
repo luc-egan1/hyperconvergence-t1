@@ -1,0 +1,1 @@
+1b15ad76a87fffc00f168b31998efe18861544b2b0ff2a2726da751673a533d3  kubevirt-manager-v1.5.4.yaml

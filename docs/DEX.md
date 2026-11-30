@@ -1,6 +1,6 @@
 # Dossier d'exploitation — VIRT-07
 
-Version du 30 novembre 2026. Cette procedure decrit le laboratoire realise, son installation et son exploitation en CLI. Le schema et les choix sont dans le [DAT](DAT.md). Les resultats effectivement observes sont separes des procedures de reconstruction.
+Version v2.0.0 du 30 novembre 2026. Cette procedure decrit le laboratoire realise, son installation et son exploitation en CLI et GUI. Le schema et les choix sont dans le [DAT](DAT.md). Les resultats effectivement observes sont separes des procedures de reconstruction.
 
 ## 1. Preparation du laboratoire
 
@@ -215,4 +215,18 @@ Apres reprise, controler `chronyc tracking`, `kubectl get nodes`, l'audit Ansibl
 
 ## 10. Etat de livraison
 
-La VM, le stockage replique et le deplacement a froid sont valides. Les playbooks et leur audit sont fournis, avec leur niveau de test explicite. L'interface graphique est la phase suivante. Les documents actuels sont en Markdown dans le projet et peuvent etre exportes pour le rendu final.
+La VM, le stockage replique et le deplacement a froid sont valides. Les playbooks et leur audit sont fournis, avec leur niveau de test explicite. KubeVirt Manager 1.5.4 est installe et ses actions de consultation, arret/demarrage et console sont validees. Les documents actuels sont en Markdown dans le projet et peuvent etre exportes pour le rendu final.
+
+## 11. Interface graphique
+
+Depuis Windows, executer `Open-Gui.ps1` et ouvrir **http://127.0.0.1:18080**. Pour fermer uniquement le tunnel, executer `Close-Gui.ps1`. Les VM ne sont pas arretees par la fermeture du tunnel.
+
+Sur hci01, la reinstallation du GUI utilise le playbook dedie, sans sudo :
+
+```bash
+cd ~/hci/project/ansible
+source ~/hci/ansible-venv/bin/activate
+ansible-playbook -i inventory.yml -i inventory.controller.yml gui.yml
+```
+
+Voir [GUI.md](GUI.md) pour les commandes, les labels, le catalogue, les limites et [VALIDATION-GUI.md](VALIDATION-GUI.md) pour les tests realises. L'action Live Migrate du GUI ne remplace pas le script de migration a froid du POC.

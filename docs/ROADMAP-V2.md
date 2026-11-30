@@ -1,8 +1,8 @@
 # V2 — Interface graphique
 
-Branche : `v2-gui`. Version de travail : `2.0.0-dev`.
+Branche : `v2-gui`. Jalon : `v2.0.0`.
 
-Le socle CLI, la VM de demonstration, Longhorn, les playbooks et la documentation de la v1 sont conserves. Cette branche accueille la prochaine etape du projet ; une interface n'est pas encore choisie ou installee.
+Le socle CLI de la v1 est conserve. KubeVirt Manager 1.5.4 est installe et les fonctions d'administration de la VM existante ont ete validees. Voir [GUI.md](GUI.md) et [VALIDATION-GUI.md](VALIDATION-GUI.md).
 
 ## Objectif
 
@@ -10,17 +10,18 @@ Disposer d'une interface utilisable depuis le PC Windows pour consulter les VM e
 
 ## Etapes
 
-- [ ] Choisir une interface compatible avec les versions installees de Kubernetes et KubeVirt.
-- [ ] Definir l'acces navigateur et son authentification.
-- [ ] Installer l'interface et verifier l'acces depuis Windows.
-- [ ] Afficher la VM Debian, son noeud, ses ressources et son etat.
-- [ ] Tester demarrage et arret depuis l'interface.
-- [ ] Verifier les possibilites de creation/import et de placement d'une VM.
-- [ ] Documenter les actions disponibles et celles qui restent en CLI.
-- [ ] Integrer l'installation au projet et actualiser DAT, DEX et preuves.
-- [ ] Verifier que la VM, le stockage et le deplacement a froid restent fonctionnels.
-- [ ] Publier le jalon `v2.0.0` apres validation.
+- [x] Installer KubeVirt Manager 1.5.4 et tester les actions sur le cluster actuel.
+- [x] Definir l'acces navigateur par tunnel SSH authentifie.
+- [x] Verifier l'acces depuis Windows.
+- [x] Afficher la VM Debian, son noeud, 1 vCPU, 1Gi et son etat.
+- [x] Tester demarrage et arret depuis l'interface, puis verifier SSH et les donnees.
+- [x] Afficher la console noVNC de Debian.
+- [x] Inspecter le formulaire de creation et enregistrer le catalogue Debian.
+- [x] Documenter les actions disponibles et conserver le deplacement a froid en CLI.
+- [x] Executer le role Ansible GUI et actualiser DAT, DEX et preuves.
+- [ ] Creer une VM neuve depuis le formulaire et tester son cycle complet.
+- [ ] Tester une modification effective des ressources depuis Config.
 
 ## Suivi
 
-Chaque changement fait l'objet d'un commit descriptif. Le tag v2.0.0 ne doit pas annoncer des fonctions non validees. Une fonction absente de l'interface sera signalee dans le DEX plutot que supposee disponible.
+Chaque changement fait l'objet d'un commit descriptif. Le jalon v2.0.0 couvre les fonctions testees de la VM existante ; les extensions encore a valider restent listees ci-dessus. La migration a chaud, le SSO et Prometheus ne sont pas inclus.

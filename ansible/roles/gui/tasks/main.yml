@@ -1,0 +1,76 @@
+---
+- name: Ensure the manifest directory exists
+  ansible.builtin.file:
+    path: "{{ manifest_dir }}"
+    state: directory
+    mode: '0755'
+- name: Copy the reviewed upstream manifest
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../gui/vendor/kubevirt-manager-v1.5.4.yaml"
+    dest: "{{ manifest_dir }}/kubevirt-manager-v1.5.4.yaml"
+    mode: '0644'
+- name: Verify the reviewed manifest digest
+  ansible.builtin.stat:
+    path: "{{ manifest_dir }}/kubevirt-manager-v1.5.4.yaml"
+    checksum_algorithm: sha256
+  register: gui_manifest_stat
+- name: Require the expected upstream artifact
+  ansible.builtin.assert:
+    that: gui_manifest_stat.stat.checksum == '1b15ad76a87fffc00f168b31998efe18861544b2b0ff2a2726da751673a533d3'
+- name: Apply KubeVirt Manager
+  ansible.builtin.command:
+    argv: [kubectl, apply, --server-side, -f, "{{ manifest_dir }}/kubevirt-manager-v1.5.4.yaml"]
+  register: gui_apply
+  changed_when: "'serverside-applied' in gui_apply.stdout"
+- name: Copy resource and health probe patch
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../gui/deployment-patch.yaml"
+    dest: "{{ manifest_dir }}/kubevirt-manager-patch.yaml"
+    mode: '0644'
+- name: Apply the resource and health probe configuration
+  ansible.builtin.command:
+    argv: [kubectl, patch, deployment, kubevirt-manager, -n, kubevirt-manager, --type=strategic, --patch-file, "{{ manifest_dir }}/kubevirt-manager-patch.yaml"]
+  register: gui_patch
+  changed_when: "'(no change)' not in gui_patch.stdout"
+- name: Wait for the graphical interface
+  ansible.builtin.command: kubectl rollout status deployment/kubevirt-manager -n kubevirt-manager --timeout=180s
+  changed_when: false
+- name: Ensure the demo namespace exists for the image catalog
+  ansible.builtin.command: kubectl create namespace hci-demo --dry-run=client -o yaml
+  register: gui_namespace_yaml
+  changed_when: false
+- name: Apply the demo namespace
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, '-']
+    stdin: "{{ gui_namespace_yaml.stdout }}"
+  register: gui_namespace_apply
+  changed_when: "'created' in gui_namespace_apply.stdout or 'configured' in gui_namespace_apply.stdout"
+- name: Copy the image catalog
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../gui/images.yaml"
+    dest: "{{ manifest_dir }}/gui-images.yaml"
+    mode: '0644'
+- name: Register the Debian image in the catalog
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, "{{ manifest_dir }}/gui-images.yaml"]
+  register: gui_catalog
+  changed_when: "'created' in gui_catalog.stdout or 'configured' in gui_catalog.stdout"
+- name: Read GUI service
+  ansible.builtin.command: kubectl get service kubevirt-manager -n kubevirt-manager -o json
+  register: gui_service
+  changed_when: false
+- name: Require an internal service
+  ansible.builtin.assert:
+    that: (gui_service.stdout | from_json).spec.type == 'ClusterIP'
+- name: Verify the GUI HTTP endpoint from the control plane
+  ansible.builtin.uri:
+    url: "http://{{ (gui_service.stdout | from_json).spec.clusterIP }}:8080/"
+    status_code: 200
+    return_content: true
+  register: gui_http
+- name: Confirm the expected application is served
+  ansible.builtin.assert:
+    that: "'kubevirt-manager' in gui_http.content"
+- name: Print local access procedure
+  ansible.builtin.debug:
+    msg: Run Open-Gui.ps1 on Windows and open http://127.0.0.1:18080. No NodePort is exposed for this GUI.
