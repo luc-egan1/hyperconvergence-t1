@@ -1,24 +1,26 @@
 # VIRT-07 Projet HCI
 
-Ce dépôt centralise la conception, la documentation et les futurs scripts du POC HCI réalisé à partir de composants open source assemblés séparément.
+Version livrée : **v1.0.0 — HCI en CLI**. La suite GUI est prévue sur `codex/v2-gui`. Voir [l'historique et la politique de version](CHANGELOG.md).
 
-Le projet est en phase de conception. L'installation et les tests de fonctionnement restent à réaliser.
+Ce dépôt centralise l'architecture, la documentation et les scripts du POC HCI réalisé à partir de composants open source assemblés séparément.
 
-## Architecture proposée
+Le cluster de trois nœuds Debian est installé. Kubernetes, Longhorn, KubeVirt et CDI sont opérationnels. Une VM Debian démarre et a été déplacée à froid de hci02 vers hci03 en conservant ses données et son accès SSH. Voir les [preuves de validation](VALIDATION.md) et les [procédures d'exploitation](EXPLOITATION.md).
 
-| Couche | Composant envisagé |
+## Architecture réalisée
+
+| Couche | Composant installé |
 | --- | --- |
-| Système des nœuds | Debian GNU/Linux, version à confirmer |
-| Orchestration | Kubernetes, méthode d'installation et versions à fixer |
-| Virtualisation | KubeVirt avec QEMU/KVM |
-| Stockage distribué | Longhorn sur des disques dédiés aux données |
-| Import des images de VM | CDI, à intégrer au POC |
-| Automatisation | Ansible, manifests YAML et templates de VM |
+| Système des nœuds | Debian GNU/Linux 13 |
+| Orchestration | Kubernetes v1.35.10 via kubeadm, containerd 1.7.24, Flannel v0.28.10 |
+| Virtualisation | KubeVirt v1.10.0 avec QEMU/KVM |
+| Stockage distribué | Longhorn v1.13.0, disque dédié de 80 Gio sur chacun des trois nœuds |
+| Import des images de VM | CDI v1.66.1 |
+| Automatisation | Playbooks Ansible fournis, syntaxe et audit validés sur les trois nœuds |
 | Interface web des VM | À sélectionner et à valider |
 
-Le POC cible trois nœuds qui exécutent les VM et hébergent leurs données répliquées. Les ressources matérielles, l'adressage et les interfaces réseau restent à renseigner.
+Le POC utilise hci01 (192.168.238.10, 4 vCPU, 12 Gio RAM), hci02 (.11, 4 vCPU, 8 Gio RAM) et hci03 (.12, 4 vCPU, 8 Gio RAM). Chaque nœud possède un disque système de 40 Gio et un disque de données de 80 Gio. hci01 porte l'unique control plane et accepte aussi les workloads.
 
-L'accès distant à l'hôte Proxmox du laboratoire a été envisagé via Tailscale. La solution HCI du projet sera assemblée dans les nœuds Debian. Si ceux-ci sont virtualisés dans Proxmox, l'accès à la virtualisation imbriquée devra être vérifié.
+Le laboratoire fonctionne sur VMware Workstation Pro, avec virtualisation imbriquée et réseau VMnet8 NAT. Les composants HCI sont assemblés dans les invités Debian. Les trois nœuds partagent un même PC physique.
 
 ## Fonctions à démontrer
 
@@ -26,17 +28,22 @@ L'accès distant à l'hôte Proxmox du laboratoire a été envisagé via Tailsca
 - Démarrer et arrêter une VM.
 - Consulter son état, son hôte et ses ressources.
 - Répartir des VM sur plusieurs nœuds avec un stockage distribué.
-- Migrer une VM à chaud entre deux nœuds du même cluster, périmètre à confirmer.
+- Déplacer une VM à froid entre deux nœuds du même cluster en conservant son disque.
 - Reproduire l'installation à partir de la documentation et des scripts.
 
-KubeVirt fournit une API de gestion des VM. Le parcours web complet devra être validé avec l'interface retenue. Pour les disques Longhorn migratables, prévoir une StorageClass avec `migratable: "true"` et des PVC en `ReadWriteMany` avec `volumeMode: Block`, à vérifier avec les versions sélectionnées.
+KubeVirt fournit une API et une CLI de gestion des VM. Le parcours web complet reste à valider avec l'interface retenue. La démonstration à froid utilise un PVC Longhorn `ReadWriteOnce` en mode `Filesystem`. La migration à chaud ne fait pas partie du test actuel.
 
 ## Documents présents
 
+- [DAT — architecture et dimensionnement](docs/DAT.md)
+- [DEX — installation, exploitation et dépannage](docs/DEX.md)
+- [Ansible — installation et audit](ansible/README.md)
+- [Validation Ansible et limites de test](docs/VALIDATION-ANSIBLE.md)
+- [Validation VM et déplacement à froid](VALIDATION.md)
 - [Sujet du projet](VIRT-07%20%C2%B5projet%20HCI%20from%20scratch.pdf)
 - [Fiche à compléter](VIRT-07%20%C2%B5projet%20HCI%20from%20scratch%20fiche%20info.docx)
 
-Une fiche préremplie issue de la première proposition KVM/libvirt et Ceph existe dans le dossier de travail. Elle devra être actualisée si Kubernetes, KubeVirt et Longhorn sont retenus.
+Les anciennes propositions présentes dans le dossier sont des documents exploratoires. Le DAT et le DEX décrivent l'installation actuelle Kubernetes/KubeVirt/Longhorn.
 
 ## Livrables prévus
 
@@ -44,16 +51,13 @@ Une fiche préremplie issue de la première proposition KVM/libvirt et Ceph exis
 - DEX avec l'installation du premier nœud, l'ajout des suivants, l'utilisation et le dépannage.
 - Playbooks Ansible et inventaire exemple.
 - Manifests et templates de VM, références et sommes de contrôle des images.
-- Procédures et résultats des tests, dont la migration à chaud.
+- Procédures et résultats des tests, dont le déplacement à froid.
 
 ## Prochaines étapes
 
-1. Confirmer les ressources des trois nœuds Debian et le périmètre de migration.
-2. Choisir l'interface web de gestion des VM.
-3. Figer les versions et le plan réseau.
-4. Mettre à jour la fiche et le DAT.
-5. Installer le premier nœud, puis étendre le cluster.
-6. Automatiser et exécuter les scénarios de validation.
+1. Choisir et tester l'interface web de gestion des VM.
+2. Tester la reconstruction complète par Ansible sur trois Debian vierges distincts du cluster actuel.
+3. Figer l'image Debian par référence datée et compléter les captures pour le rendu final.
 
 Les déploiements seront déclenchés explicitement depuis un poste d'administration. Les fichiers locaux de secrets, les kubeconfigs et les images de disques doivent être conservés hors du dépôt.
 

@@ -1,0 +1,98 @@
+---
+- name: Wait for all nodes
+  ansible.builtin.command: kubectl wait --for=condition=Ready nodes --all --timeout=300s
+  changed_when: false
+- name: Wait for Flannel
+  ansible.builtin.command: kubectl rollout status daemonset/kube-flannel-ds -n kube-flannel --timeout=180s
+  changed_when: false
+- name: Download versioned component manifests
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "{{ manifest_dir }}/{{ item.file }}"
+    mode: '0644'
+  loop:
+    - url: "https://raw.githubusercontent.com/longhorn/longhorn/{{ longhorn_version }}/deploy/longhorn.yaml"
+      file: "longhorn-{{ longhorn_version }}.yaml"
+    - url: "https://github.com/kubevirt/kubevirt/releases/download/{{ kubevirt_version }}/kubevirt-operator.yaml"
+      file: "kubevirt-operator-{{ kubevirt_version }}.yaml"
+    - url: "https://github.com/kubevirt/kubevirt/releases/download/{{ kubevirt_version }}/kubevirt-cr.yaml"
+      file: "kubevirt-cr-{{ kubevirt_version }}.yaml"
+    - url: "https://github.com/kubevirt/containerized-data-importer/releases/download/{{ cdi_version }}/cdi-operator.yaml"
+      file: "cdi-operator-{{ cdi_version }}.yaml"
+    - url: "https://github.com/kubevirt/containerized-data-importer/releases/download/{{ cdi_version }}/cdi-cr.yaml"
+      file: "cdi-cr-{{ cdi_version }}.yaml"
+- name: Check existing Longhorn installation
+  ansible.builtin.command: kubectl get daemonset/longhorn-manager -n longhorn-system
+  register: longhorn_existing
+  changed_when: false
+  failed_when: longhorn_existing.rc not in [0, 1]
+- name: Install Longhorn initially
+  ansible.builtin.command:
+    argv: [kubectl, apply, --server-side, -f, "{{ manifest_dir }}/longhorn-{{ longhorn_version }}.yaml"]
+  when: longhorn_existing.rc != 0
+  changed_when: true
+- name: Wait for Longhorn managers
+  ansible.builtin.command: kubectl rollout status daemonset/longhorn-manager -n longhorn-system --timeout=300s
+  changed_when: false
+- name: Wait for CSI daemonset creation
+  ansible.builtin.command: kubectl get daemonset/longhorn-csi-plugin -n longhorn-system
+  register: csi_created
+  until: csi_created.rc == 0
+  retries: 60
+  delay: 5
+  changed_when: false
+- name: Wait for CSI rollout
+  ansible.builtin.command: kubectl rollout status daemonset/longhorn-csi-plugin -n longhorn-system --timeout=300s
+  changed_when: false
+- name: Check existing KubeVirt operator and CRD
+  ansible.builtin.command: kubectl get crd/kubevirts.kubevirt.io deployment/virt-operator -n kubevirt
+  register: kubevirt_existing
+  changed_when: false
+  failed_when: kubevirt_existing.rc not in [0, 1]
+- name: Install KubeVirt operator initially using server-side apply
+  ansible.builtin.command:
+    argv: [kubectl, apply, --server-side, -f, "{{ manifest_dir }}/kubevirt-operator-{{ kubevirt_version }}.yaml"]
+  when: kubevirt_existing.rc != 0
+  changed_when: true
+- name: Wait for KubeVirt CRD
+  ansible.builtin.command: kubectl wait --for=condition=Established crd/kubevirts.kubevirt.io --timeout=90s
+  changed_when: false
+- name: Check existing KubeVirt custom resource
+  ansible.builtin.command: kubectl get kubevirt/kubevirt -n kubevirt
+  register: kubevirt_cr_existing
+  changed_when: false
+  failed_when: kubevirt_cr_existing.rc not in [0, 1]
+- name: Activate KubeVirt initially
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, "{{ manifest_dir }}/kubevirt-cr-{{ kubevirt_version }}.yaml"]
+  when: kubevirt_cr_existing.rc != 0
+  changed_when: true
+- name: Wait for KubeVirt availability
+  ansible.builtin.command: kubectl wait -n kubevirt kubevirt/kubevirt --for=condition=Available --timeout=300s
+  changed_when: false
+- name: Check existing CDI operator and CRD
+  ansible.builtin.command: kubectl get crd/cdis.cdi.kubevirt.io deployment/cdi-operator -n cdi
+  register: cdi_existing
+  changed_when: false
+  failed_when: cdi_existing.rc not in [0, 1]
+- name: Install CDI operator initially using server-side apply
+  ansible.builtin.command:
+    argv: [kubectl, apply, --server-side, -f, "{{ manifest_dir }}/cdi-operator-{{ cdi_version }}.yaml"]
+  when: cdi_existing.rc != 0
+  changed_when: true
+- name: Wait for CDI CRD
+  ansible.builtin.command: kubectl wait --for=condition=Established crd/cdis.cdi.kubevirt.io --timeout=90s
+  changed_when: false
+- name: Check existing CDI custom resource
+  ansible.builtin.command: kubectl get cdi/cdi
+  register: cdi_cr_existing
+  changed_when: false
+  failed_when: cdi_cr_existing.rc not in [0, 1]
+- name: Activate CDI initially
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, "{{ manifest_dir }}/cdi-cr-{{ cdi_version }}.yaml"]
+  when: cdi_cr_existing.rc != 0
+  changed_when: true
+- name: Wait for CDI availability
+  ansible.builtin.command: kubectl wait cdi/cdi --for=condition=Available --timeout=300s
+  changed_when: false

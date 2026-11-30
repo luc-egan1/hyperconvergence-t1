@@ -1,0 +1,57 @@
+---
+- name: Inspect the dedicated disk by stable path
+  ansible.builtin.command:
+    argv: [lsblk, --json, --bytes, --output, 'NAME,PATH,SIZE,TYPE,FSTYPE,MOUNTPOINTS', "{{ data_device }}"]
+  register: disk_inspect
+  changed_when: false
+- name: Parse disk information
+  ansible.builtin.set_fact:
+    hci_disk: "{{ (disk_inspect.stdout | from_json).blockdevices[0] }}"
+- name: Require an unpartitioned 80 GiB data disk
+  ansible.builtin.assert:
+    that:
+      - hci_disk.type == 'disk'
+      - hci_disk.size | int >= 80000000000
+      - hci_disk.size | int <= 90000000000
+      - hci_disk.children | default([]) | length == 0
+      - hci_disk.fstype in [none, '', 'ext4']
+      - (hci_disk.mountpoints | default([]) | reject('equalto', none) | reject('equalto', data_mount) | list | length) == 0
+    fail_msg: Disk identity, size, partitions, filesystem or mount points do not match the dedicated data disk. No formatting attempted.
+- name: Inspect signatures without modifying the disk
+  ansible.builtin.command:
+    argv: [wipefs, --no-act, --json, "{{ data_device }}"]
+  register: disk_signatures
+  changed_when: false
+- name: Require explicit initialization for blank disks
+  ansible.builtin.assert:
+    that:
+      - allow_format_empty_data_disk | bool
+      - (disk_signatures.stdout | from_json).signatures | length == 0
+    fail_msg: Blank disk requires allow_format_empty_data_disk=true after manual verification; no filesystem was created.
+  when: hci_disk.fstype in [none, '']
+- name: Create ext4 only on a verified empty disk
+  ansible.builtin.command:
+    argv: [mkfs.ext4, -L, longhorn, "{{ data_device }}"]
+  when: hci_disk.fstype in [none, '']
+  changed_when: true
+- name: Read the filesystem UUID
+  ansible.builtin.command:
+    argv: [blkid, -s, UUID, -o, value, "{{ data_device }}"]
+  register: data_uuid
+  changed_when: false
+- name: Create mount directory
+  ansible.builtin.file:
+    path: "{{ data_mount }}"
+    state: directory
+    mode: '0755'
+- name: Mount the data disk persistently by UUID
+  ansible.posix.mount:
+    path: "{{ data_mount }}"
+    src: "UUID={{ data_uuid.stdout | trim }}"
+    fstype: ext4
+    opts: defaults
+    dump: '0'
+    passno: '2'
+    state: mounted
+    backup: true
+  notify: Reload systemd

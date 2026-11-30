@@ -1,0 +1,21 @@
+admin_user: hciadmin
+admin_home: /home/hciadmin
+kubernetes_version: v1.35.10
+kubernetes_package_version: 1.35.10-1.1
+containerd_package_version: 1.7.24~ds1-6+deb13u1
+iscsi_package_version: 2.1.11-1+deb13u2
+kubernetes_minor: v1.35
+flannel_version: v0.28.10
+longhorn_version: v1.13.0
+kubevirt_version: v1.10.0
+cdi_version: v1.66.1
+pod_network_cidr: 10.244.0.0/16
+service_cidr: 10.96.0.0/12
+control_plane_endpoint: "{{ hostvars[groups['control_plane'][0]].ansible_host }}:6443"
+cri_socket: unix:///run/containerd/containerd.sock
+data_device: /dev/disk/by-path/pci-0000:00:10.0-scsi-0:0:1:0
+data_mount: /var/lib/longhorn
+# Set explicitly only for NEW, verified empty 80 GiB data disks.
+allow_format_empty_data_disk: false
+allow_control_plane_workloads: true
+manifest_dir: "{{ admin_home }}/hci/manifests"

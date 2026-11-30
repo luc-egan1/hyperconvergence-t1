@@ -1,0 +1,130 @@
+---
+- name: Audit HCI nodes without changing their configuration
+  hosts: hci
+  become: false
+  gather_facts: true
+  tasks:
+    - name: Confirm OS and inventory addressing
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_major_version == '13'
+          - ansible_host in ansible_facts.all_ipv4_addresses
+    - name: Inspect KVM
+      ansible.builtin.stat:
+        path: /dev/kvm
+      register: audit_kvm
+    - name: Require KVM device
+      ansible.builtin.assert:
+        that: audit_kvm.stat.exists
+    - name: Read node services
+      ansible.builtin.command: systemctl is-active containerd kubelet chrony iscsid
+      register: audit_services
+      changed_when: false
+    - name: Read active swap
+      ansible.builtin.command: /usr/sbin/swapon --noheadings --show
+      register: audit_swap
+      changed_when: false
+    - name: Confirm swap disabled
+      ansible.builtin.assert:
+        that: audit_swap.stdout | trim | length == 0
+    - name: Read IPv4 forwarding
+      ansible.builtin.command: /usr/sbin/sysctl -n net.ipv4.ip_forward
+      register: audit_forwarding
+      changed_when: false
+    - name: Confirm forwarding
+      ansible.builtin.assert:
+        that: audit_forwarding.stdout | trim == '1'
+    - name: Inspect the actual Longhorn mount
+      ansible.builtin.command:
+        argv: [findmnt, --json, --mountpoint, "{{ data_mount }}"]
+      register: audit_mount
+      changed_when: false
+    - name: Check filesystem and mount target
+      ansible.builtin.assert:
+        that:
+          - (audit_mount.stdout | from_json).filesystems[0].target == data_mount
+          - (audit_mount.stdout | from_json).filesystems[0].fstype == 'ext4'
+    - name: Resolve data disk path
+      ansible.builtin.command:
+        argv: [readlink, -f, "{{ data_device }}"]
+      register: audit_data_path
+      changed_when: false
+    - name: Verify the dedicated disk is the mounted disk
+      ansible.builtin.assert:
+        that: (audit_mount.stdout | from_json).filesystems[0].source == audit_data_path.stdout | trim
+    - name: Read containerd configuration
+      ansible.builtin.slurp:
+        src: /etc/containerd/config.toml
+      register: audit_runtime
+    - name: Check cgroup and CNI configuration
+      ansible.builtin.assert:
+        that:
+          - (audit_runtime.content | b64decode) is search('SystemdCgroup\s*=\s*true')
+          - (audit_runtime.content | b64decode) is search('bin_dir\s*=\s*"/opt/cni/bin"')
+    - name: Read installed versions
+      ansible.builtin.command: dpkg-query -W containerd kubeadm kubelet kubectl open-iscsi nfs-common
+      register: audit_packages
+      changed_when: false
+    - name: Summarize node
+      ansible.builtin.debug:
+        msg:
+          node: "{{ inventory_hostname }}"
+          services: "{{ audit_services.stdout_lines }}"
+          packages: "{{ audit_packages.stdout_lines }}"
+          data_disk: "{{ audit_data_path.stdout }}"
+
+- name: Audit the Kubernetes services and VM
+  hosts: control_plane
+  become: false
+  gather_facts: false
+  environment:
+    KUBECONFIG: "{{ admin_home }}/.kube/config"
+  tasks:
+    - name: Read Kubernetes nodes
+      ansible.builtin.command: kubectl get nodes -o json
+      register: audit_nodes
+      changed_when: false
+    - name: Require all inventory nodes to be Ready with KVM
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - item.metadata.name in groups['hci']
+          - (item.status.conditions | selectattr('type', 'equalto', 'Ready') | map(attribute='status') | first) == 'True'
+          - "'devices.kubevirt.io/kvm' in item.status.allocatable"
+      loop: "{{ (audit_nodes.stdout | from_json)['items'] }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"
+    - name: Require exactly the inventory nodes
+      ansible.builtin.assert:
+        that: ((audit_nodes.stdout | from_json)['items'] | map(attribute='metadata.name') | sort | list) == (groups['hci'] | sort)
+    - name: Verify component availability
+      ansible.builtin.command:
+        argv: "{{ item }}"
+      loop:
+        - [kubectl, wait, -n, kubevirt, kubevirt/kubevirt, '--for=condition=Available', '--timeout=10s']
+        - [kubectl, wait, cdi/cdi, '--for=condition=Available', '--timeout=10s']
+        - [kubectl, rollout, status, daemonset/kube-flannel-ds, -n, kube-flannel, '--timeout=10s']
+        - [kubectl, rollout, status, daemonset/longhorn-manager, -n, longhorn-system, '--timeout=10s']
+        - [kubectl, rollout, status, daemonset/longhorn-csi-plugin, -n, longhorn-system, '--timeout=10s']
+      changed_when: false
+    - name: Read Longhorn volumes
+      ansible.builtin.command: kubectl get volumes.longhorn.io -n longhorn-system -o json
+      register: audit_volumes
+      changed_when: false
+    - name: Require healthy existing volumes and three replicas
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - item.status.robustness == 'healthy'
+          - item.spec.numberOfReplicas | int == 3
+      loop: "{{ (audit_volumes.stdout | from_json)['items'] }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"
+    - name: Show demo state when present
+      ansible.builtin.command: kubectl get vm,vmi,pvc -n hci-demo -o wide
+      register: audit_demo
+      changed_when: false
+    - name: Display demo state
+      ansible.builtin.debug:
+        var: audit_demo.stdout_lines

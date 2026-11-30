@@ -1,0 +1,64 @@
+---
+- name: Prepare Debian nodes and dedicated data disks
+  hosts: hci
+  become: true
+  serial: 1
+  roles:
+    - role: node
+    - role: storage
+
+- name: Initialize the single control plane
+  hosts: control_plane
+  become: true
+  roles:
+    - role: control_plane
+
+- name: Install pod networking before workers join
+  hosts: control_plane
+  gather_facts: false
+  environment:
+    KUBECONFIG: "{{ admin_home }}/.kube/config"
+  tasks:
+    - name: Download the versioned Flannel manifest
+      ansible.builtin.get_url:
+        url: "https://github.com/flannel-io/flannel/releases/download/{{ flannel_version }}/kube-flannel.yml"
+        dest: "{{ manifest_dir }}/kube-flannel.yml"
+        mode: '0644'
+    - name: Apply Flannel
+      ansible.builtin.command:
+        argv: [kubectl, apply, -f, "{{ manifest_dir }}/kube-flannel.yml"]
+      register: flannel_apply
+      changed_when: "'created' in flannel_apply.stdout or 'configured' in flannel_apply.stdout"
+
+- name: Join workers without resetting existing nodes
+  hosts: workers
+  become: true
+  serial: 1
+  gather_facts: false
+  tasks:
+    - name: Check existing kubelet credentials
+      ansible.builtin.stat:
+        path: /etc/kubernetes/kubelet.conf
+      register: worker_credentials
+    - name: Join a new worker
+      when: not worker_credentials.stat.exists
+      block:
+        - name: Generate a short-lived bootstrap command on the control plane
+          ansible.builtin.command: kubeadm token create --ttl 30m --print-join-command
+          delegate_to: "{{ groups['control_plane'][0] }}"
+          register: join_command
+          changed_when: true
+          no_log: true
+        - name: Execute the join command on this worker
+          ansible.builtin.command:
+            argv: "{{ join_command.stdout.split() + ['--cri-socket=' + cri_socket, '--node-name=' + inventory_hostname] }}"
+            creates: /etc/kubernetes/kubelet.conf
+          no_log: true
+
+- name: Deploy HCI components
+  hosts: control_plane
+  gather_facts: false
+  environment:
+    KUBECONFIG: "{{ admin_home }}/.kube/config"
+  roles:
+    - role: addons

@@ -1,0 +1,158 @@
+---
+- name: Require the documented guest OS
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Debian'
+      - ansible_facts.distribution_major_version == '13'
+      - ansible_facts.architecture == 'x86_64'
+    fail_msg: This playbook targets Debian 13 amd64 nodes.
+- name: Check KVM exposure
+  ansible.builtin.stat:
+    path: /dev/kvm
+  register: kvm_device
+- name: Require nested virtualization before installing the stack
+  ansible.builtin.assert:
+    that: kvm_device.stat.exists
+    fail_msg: Enable nested virtualization in VMware and fully restart this guest.
+- name: Install base packages and the tested container runtime
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gpg
+      - chrony
+      - python3-apt
+      - e2fsprogs
+      - util-linux
+      - nfs-common
+      - "open-iscsi={{ iscsi_package_version }}"
+      - "containerd={{ containerd_package_version }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: Set host name
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+- name: Populate the hosts file
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: "^{{ hostvars[item].ansible_host | regex_escape }}\\s"
+    line: "{{ hostvars[item].ansible_host }} {{ item }}"
+  loop: "{{ groups['hci'] }}"
+- name: Persist kernel modules
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/hci.conf
+    content: "overlay\nbr_netfilter\niscsi_tcp\n"
+    mode: '0644'
+- name: Read loaded modules
+  ansible.builtin.command: lsmod
+  register: loaded_modules
+  changed_when: false
+- name: Load missing modules
+  ansible.builtin.command:
+    argv: [modprobe, "{{ item }}"]
+  loop: [overlay, br_netfilter, iscsi_tcp]
+  when: "not (loaded_modules.stdout is search('(?m)^' + item + '\\s'))"
+  changed_when: true
+- name: Configure Kubernetes networking sysctls
+  ansible.posix.sysctl:
+    name: "{{ item }}"
+    value: '1'
+    sysctl_file: /etc/sysctl.d/kubernetes.conf
+    sysctl_set: true
+    reload: true
+  loop:
+    - net.ipv4.ip_forward
+    - net.bridge.bridge-nf-call-iptables
+    - net.bridge.bridge-nf-call-ip6tables
+- name: Read active swap
+  ansible.builtin.command: swapon --noheadings --show
+  register: active_swap
+  changed_when: false
+- name: Disable active swap
+  ansible.builtin.command: swapoff -a
+  when: active_swap.stdout | trim | length > 0
+  changed_when: true
+- name: Disable swap entries in fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^(\s*[^#\s]+\s+\S+\s+swap\s+.*)$'
+    replace: '# \1'
+    backup: true
+  notify: Reload systemd
+- name: Ensure runtime directory exists
+  ansible.builtin.file:
+    path: /etc/containerd
+    state: directory
+    mode: '0755'
+- name: Check existing containerd configuration
+  ansible.builtin.stat:
+    path: /etc/containerd/config.toml
+  register: runtime_config
+- name: Generate a default configuration when none exists
+  ansible.builtin.command: containerd config default
+  register: default_runtime_config
+  changed_when: false
+  when: not runtime_config.stat.exists
+- name: Save initial containerd configuration
+  ansible.builtin.copy:
+    dest: /etc/containerd/config.toml
+    content: "{{ default_runtime_config.stdout }}\n"
+    mode: '0644'
+  when: not runtime_config.stat.exists
+  notify: Restart containerd
+- name: Use systemd cgroups
+  ansible.builtin.replace:
+    path: /etc/containerd/config.toml
+    regexp: 'SystemdCgroup\s*=\s*false'
+    replace: 'SystemdCgroup = true'
+    backup: true
+  notify: Restart containerd
+- name: Use the installed CNI binary directory
+  ansible.builtin.replace:
+    path: /etc/containerd/config.toml
+    regexp: '(^\s*bin_dir\s*=\s*)"[^"]*"'
+    replace: '\1"/opt/cni/bin"'
+    backup: true
+  notify: Restart containerd
+- name: Ensure apt keyring directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+- name: Download Kubernetes repository signing key
+  ansible.builtin.get_url:
+    url: "https://pkgs.k8s.io/core:/stable:/{{ kubernetes_minor }}/deb/Release.key"
+    dest: /etc/apt/keyrings/kubernetes-apt-keyring.asc
+    mode: '0644'
+- name: Convert the signing key for the existing repository format
+  ansible.builtin.command:
+    argv: [gpg, --dearmor, --output, /etc/apt/keyrings/kubernetes-apt-keyring.gpg, /etc/apt/keyrings/kubernetes-apt-keyring.asc]
+    creates: /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+- name: Configure the Kubernetes repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/{{ kubernetes_minor }}/deb/ /"
+    filename: kubernetes
+    state: present
+- name: Install the tested Kubernetes packages
+  ansible.builtin.apt:
+    name:
+      - "kubelet={{ kubernetes_package_version }}"
+      - "kubeadm={{ kubernetes_package_version }}"
+      - "kubectl={{ kubernetes_package_version }}"
+    state: present
+    update_cache: true
+    allow_change_held_packages: true
+- name: Hold Kubernetes packages
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: [kubelet, kubeadm, kubectl]
+- name: Apply runtime changes before bootstrap
+  ansible.builtin.meta: flush_handlers
+- name: Enable required services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: [containerd, kubelet, chrony, iscsid]

@@ -1,0 +1,7 @@
+# Overlay ONLY when Ansible runs on hci01 itself.
+all:
+  children:
+    control_plane:
+      hosts:
+        hci01:
+          ansible_connection: local
