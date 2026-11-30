@@ -1,5 +1,11 @@
 # Historique des versions
 
+## v2.0.0-dev — en preparation
+
+- Branche `v2-gui` creee depuis le socle CLI valide.
+- Selection, installation et validation d'une interface graphique de gestion des VM a realiser.
+- Aucun tag v2.0.0 livre pour l'instant ; voir [le plan de validation](docs/ROADMAP-V2.md).
+
 ## v1.0.0 — 30 novembre 2026
 
 Premiere version fonctionnelle du laboratoire HCI en CLI.
