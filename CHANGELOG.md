@@ -21,5 +21,5 @@ Limites : reconstruction integrale depuis des noeuds vierges encore a tester, im
 - Chaque progression est conservee par un commit descriptif.
 - Un tag `vX.Y.Z` identifie un jalon livre ; il n'est pas deplace ensuite.
 - `VERSION` indique la version du contenu de la branche.
-- Le travail sur l'interface graphique se poursuit dans `codex/v2-gui`, version `2.0.0-dev`.
+- Le travail sur l'interface graphique se poursuit dans `v2-gui`, version `2.0.0-dev`.
 - Le tag `v2.0.0` sera cree apres installation et validation du GUI, pas au debut de son developpement.

@@ -1,6 +1,6 @@
 # VIRT-07 Projet HCI
 
-Version livrée : **v1.0.0 — HCI en CLI**. La suite GUI est prévue sur `codex/v2-gui`. Voir [l'historique et la politique de version](CHANGELOG.md).
+Version livrée : **v1.0.0 — HCI en CLI**. La suite GUI est prévue sur `v2-gui`. Voir [l'historique et la politique de version](CHANGELOG.md).
 
 Ce dépôt centralise l'architecture, la documentation et les scripts du POC HCI réalisé à partir de composants open source assemblés séparément.
 
